@@ -1,0 +1,48 @@
+default_platform(:ios)
+
+platform :ios do
+  desc "TestFlight にアップロードし、審査に提出する（タグ vX.Y.Z で CI から呼ぶ）"
+  lane :release do |options|
+    # 1. App Store Connect API キーで認証（2FA 不要）
+    api_key = app_store_connect_api_key(
+      key_id: ENV.fetch("ASC_KEY_ID"),
+      issuer_id: ENV.fetch("ASC_ISSUER_ID"),
+      key_content: ENV.fetch("ASC_KEY"),
+      is_key_content_base64: true,
+      in_house: false
+    )
+
+    # 2. 証明書とプロファイルを取得（CI は readonly。作成・更新はしない）
+    match(type: "appstore", readonly: true, api_key: api_key)
+
+    # 3. バージョンはタグ、ビルド番号は TestFlight の最新 + 1
+    version = options[:version] # 例: "1.0.1"
+    increment_version_number(xcodeproj: "VoiceBlog/VoiceBlog.xcodeproj", version_number: version) if version
+    increment_build_number(
+      xcodeproj: "VoiceBlog/VoiceBlog.xcodeproj",
+      build_number: latest_testflight_build_number(api_key: api_key) + 1
+    )
+
+    # 4. 署名してビルド
+    build_app(
+      project: "VoiceBlog/VoiceBlog.xcodeproj",
+      scheme: "VoiceBlog",
+      export_method: "app-store",
+      xcargs: "CODE_SIGN_STYLE=Manual"
+    )
+
+    # 5. TestFlight へアップロード（処理完了まで待つ）
+    upload_to_testflight(api_key: api_key, skip_waiting_for_build_processing: false)
+
+    # 6. メタデータ・審査提出（審査に出さない場合は submit: false）
+    deliver(
+      api_key: api_key,
+      submit_for_review: options.fetch(:submit, true),
+      automatic_release: true,
+      force: true,
+      skip_screenshots: true,
+      precheck_include_in_app_purchases: false,
+      submission_information: { add_id_info_uses_idfa: false }
+    )
+  end
+end

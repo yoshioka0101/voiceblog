@@ -1,0 +1,52 @@
+name: trivy
+
+on:
+  push:
+    branches: [main, v1.0.0]
+    tags: ["v*"]
+  pull_request:
+  schedule:
+    # 新しい脆弱性は、コードが変わらなくても見つかる。週 1 回、月曜 9:00 JST
+    - cron: "0 0 * * 1"
+
+concurrency:
+  group: trivy-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  fs:
+    # 依存（go.mod / Package.resolved）の脆弱性、シークレット、IaC・Dockerfile の設定ミス
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Trivy fs scan
+        uses: aquasecurity/trivy-action@0.33.1
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+  image:
+    # backend の本番イメージ（OS パッケージと Go バイナリ）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build backend image
+        run: docker build -t voiceblog-backend:${{ github.sha }} backend
+
+      - name: Trivy image scan
+        uses: aquasecurity/trivy-action@0.33.1
+        with:
+          image-ref: voiceblog-backend:${{ github.sha }}
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"

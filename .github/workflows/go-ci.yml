@@ -2,13 +2,23 @@ name: backend-ci
 
 on:
   push:
+    branches: [main, v1.0.0]
+    tags: ["v*"]
   pull_request:
+
+# 同じ ref の古い実行は、新しい push が来たら止める
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   lint-test:
     # testcontainers-go が Docker daemon に接続して PostgreSQL を起動する。
     # job.container や services.postgres は使わず、runner 上の Docker を前提にする。
     runs-on: ubuntu-latest
+    env:
+      # go.mod の go 行の版を setup-go が入れる。別の toolchain を勝手に取得させない
+      GOTOOLCHAIN: local
     defaults:
       run:
         working-directory: backend
@@ -24,8 +34,11 @@ jobs:
       - name: Verify Docker for testcontainers
         run: docker info
 
-      - name: Go mod tidy
-        run: go mod tidy
+      - name: Check go mod tidy
+        # tidy で直すのではなく、tidy し忘れを検知して落とす
+        run: |
+          go mod tidy
+          git diff --exit-code go.mod go.sum
 
       - name: Run tests
         run: go test ./...

@@ -18,21 +18,19 @@ enum AppConfigurationError: LocalizedError {
 }
 
 extension Bundle {
-    nonisolated func googleClientID() throws -> String {
-        try requiredConfigurationValue(for: "GIDClientID")
-    }
-
-    nonisolated func googleServerClientID() throws -> String {
-        try requiredConfigurationValue(for: "GIDServerClientID")
-    }
-
     nonisolated func apiBaseURL() throws -> URL {
         let value = try requiredConfigurationValue(for: "APIBaseURL")
+
+        #if DEBUG
+        let allowedSchemes = ["http", "https"]
+        #else
+        let allowedSchemes = ["https"]
+        #endif
 
         guard
             let url = URL(string: value),
             let scheme = url.scheme?.lowercased(),
-            ["http", "https"].contains(scheme),
+            allowedSchemes.contains(scheme),
             url.host != nil
         else {
             throw AppConfigurationError.invalidURL("APIBaseURL")

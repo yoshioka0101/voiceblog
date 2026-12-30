@@ -22,7 +22,7 @@ var generateArticleTmpl = template.Must(
 	template.ParseFS(promptFS, "prompts/generate_article.ptml"),
 )
 
-const defaultModel = "gemini-2.5-flash"
+const defaultModel = "gemini-3.5-flash-lite"
 
 type Client struct {
 	apiKey     string

@@ -1,3 +1,7 @@
 #include? "LocalSecrets.xcconfig"
 
-API_BASE_URL = http:/$()/localhost:8080
+// Debug はローカルの API、Release は本番の API につなぐ。
+// VOICEBLOG_API_BASE_URL は LocalSecrets.xcconfig か、CI の xcodebuild の引数で渡す。
+// 空のまま Release を起動すると「APIBaseURL が設定されていません」になる。
+API_BASE_URL[config=Debug] = http:/$()/localhost:8080
+API_BASE_URL[config=Release] = $(VOICEBLOG_API_BASE_URL)
